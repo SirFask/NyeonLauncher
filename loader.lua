@@ -7,5 +7,5 @@ end)
 if success and response and response ~= "" then
     loadstring(response)()
 else
-    warn("ไม่สามารถโหลดสคริปต์ได้ กรุณาตรวจสอบการเชื่อมต่อหรือสถานะไฟล์")
+    warn("ไม่สามารถโหลดสคริปต์ได้ กรุณาตรวจสอบสถานะไฟล์")
 end
