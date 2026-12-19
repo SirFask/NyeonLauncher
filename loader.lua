@@ -1,4 +1,4 @@
-local ScriptURL = "https://githubusercontent.com" .. "SirFask/Nyeon/refs/heads/main/main.lua"
+local ScriptURL = "https://raw." .. "https://githubusercontent.com" .. "SirFask/Nyeon/refs/heads/main/main.lua"
 
 local success, response = pcall(function()
     return game:HttpGet(ScriptURL)
