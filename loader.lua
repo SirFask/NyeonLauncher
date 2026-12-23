@@ -1,29 +1,32 @@
 local CoreGui = game:GetService("CoreGui")
-local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
 
--- ลิงก์ไปยังสคริปต์หลัก (แยกโปรเจกต์ชัดเจน)
-local ScriptURL = "https://raw." .. "githubusercontent" .. ".com/SirFask/Nyeon/refs/heads/main/main.lua"
+-- ลิงก์ไปยังสคริปต์หลัก
+local ScriptURL = "https://githubusercontent.com"
+
+-- เลือก Parent ที่ปลอดภัยและเข้ากันได้กับ Executor หลายตัว
+local TargetParent = (gethui and gethui()) or CoreGui
 
 -- ลบ UI เก่าออกหากมีการรันซ้ำ
-if CoreGui:FindFirstChild("NyeonLauncherUI") then
-    CoreGui.NyeonLauncherUI:Destroy()
+if TargetParent:FindFirstChild("NyeonLauncherUI") then
+    TargetParent.NyeonLauncherUI:Destroy()
 end
 
 -- สร้าง ScreenGui หลัก
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "NyeonLauncherUI"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = CoreGui
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = TargetParent
 
--- กรอบหน้าต่างหลัก (รองรับทั้ง PC และมือถือ)
+-- กรอบหน้าต่างหลัก
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
-MainFrame.Size = UDim2.new(0, 300, 0, 175)
-MainFrame.Position = UDim2.new(0.5, -150, 0.5, -87)
+MainFrame.Size = UDim2.new(0, 310, 0, 180)
+MainFrame.Position = UDim2.new(0.5, -155, 0.5, -90)
 MainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
-MainFrame.Draggable = true
 MainFrame.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
@@ -35,7 +38,7 @@ MainStroke.Color = Color3.fromRGB(55, 55, 65)
 MainStroke.Thickness = 1.5
 MainStroke.Parent = MainFrame
 
--- แถบหัวข้อด้านบน
+-- แถบหัวข้อด้านบน (ใช้เป็นพื้นที่สำหรับจับลากหน้าต่าง)
 local TopBar = Instance.new("Frame")
 TopBar.Size = UDim2.new(1, 0, 0, 38)
 TopBar.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
@@ -77,10 +80,46 @@ CloseBtn.MouseButton1Click:Connect(function()
     ScreenGui:Destroy()
 end)
 
+-- 1. ระบบลากหน้าต่างแบบ Custom (รองรับทั้ง Mouse บน PC และ Touch บนมือถือ)
+local dragging = false
+local dragInput, dragStart, startPos
+
+TopBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+TopBar.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
 -- กล่องแสดงสถานะการเชื่อมต่อ GitHub
 local StatusBox = Instance.new("Frame")
-StatusBox.Size = UDim2.new(1, -28, 0, 42)
-StatusBox.Position = UDim2.new(0, 14, 0, 52)
+StatusBox.Size = UDim2.new(1, -28, 0, 46)
+StatusBox.Position = UDim2.new(0, 14, 0, 50)
 StatusBox.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
 StatusBox.BorderSizePixel = 0
 StatusBox.Parent = MainFrame
@@ -93,67 +132,125 @@ local StatusLabel = Instance.new("TextLabel")
 StatusLabel.Size = UDim2.new(1, -16, 1, 0)
 StatusLabel.Position = UDim2.new(0, 8, 0, 0)
 StatusLabel.BackgroundTransparency = 1
-StatusLabel.Text = "สถานะ: กำลังตรวจสอบการเชื่อมต่อ GitHub..."
+StatusLabel.Text = "สถานะ: กำลังเริ่มต้น..."
 StatusLabel.TextColor3 = Color3.fromRGB(240, 200, 80)
 StatusLabel.Font = Enum.Font.GothamMedium
 StatusLabel.TextSize = 12
 StatusLabel.TextWrapped = true
 StatusLabel.Parent = StatusBox
 
--- ปุ่มรันสคริปต์ (Execute)
+-- 2. ปุ่มรันสคริปต์ (Execute) ปรับขนาดเพื่อแบ่งพื้นที่ให้ปุ่ม Refresh
 local RunBtn = Instance.new("TextButton")
-RunBtn.Size = UDim2.new(1, -28, 0, 44)
-RunBtn.Position = UDim2.new(0, 14, 0, 110)
+RunBtn.Size = UDim2.new(0.68, -18, 0, 44)
+RunBtn.Position = UDim2.new(0, 14, 0, 112)
 RunBtn.BackgroundColor3 = Color3.fromRGB(45, 160, 95)
 RunBtn.Text = "รันสคริปต์ (Execute)"
 RunBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 RunBtn.Font = Enum.Font.GothamBold
-RunBtn.TextSize = 15
+RunBtn.TextSize = 14
 RunBtn.Parent = MainFrame
 
 local RunCorner = Instance.new("UICorner")
 RunCorner.CornerRadius = UDim.new(0, 8)
 RunCorner.Parent = RunBtn
 
--- ตัวแปรเก็บโค้ดที่ดึงมาจาก GitHub
+-- ปุ่มโหลดโค้ดใหม่ (Refresh)
+local RefreshBtn = Instance.new("TextButton")
+RefreshBtn.Size = UDim2.new(0.32, -14, 0, 44)
+RefreshBtn.Position = UDim2.new(0.68, 0, 0, 112)
+RefreshBtn.BackgroundColor3 = Color3.fromRGB(60, 120, 210)
+RefreshBtn.Text = "Refresh"
+RefreshBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+RefreshBtn.Font = Enum.Font.GothamBold
+RefreshBtn.TextSize = 14
+RefreshBtn.Parent = MainFrame
+
+local RefreshCorner = Instance.new("UICorner")
+RefreshCorner.CornerRadius = UDim.new(0, 8)
+RefreshCorner.Parent = RefreshBtn
+
+-- ตัวแปรเก็บโค้ดและสถานะการโหลด
 local CachedScript = nil
+local isFetching = false
 
--- ฟังก์ชันตรวจสอบการเชื่อมต่อ GitHub อัตโนมัติ
-task.spawn(function()
-    local success, response = pcall(function()
-        return game:HttpGet(ScriptURL)
-    end)
+-- ฟังก์ชันดึงโค้ดจาก GitHub (เติมค่าสุ่มท้ายลิงก์เพื่อป้องกันระบบจำค่าเก่า / Cache)
+local function FetchScript()
+    if isFetching then return end
+    isFetching = true
+    CachedScript = nil
+    
+    StatusLabel.Text = "สถานะ: กำลังเชื่อมต่อ GitHub..."
+    StatusLabel.TextColor3 = Color3.fromRGB(240, 200, 80)
 
-    if success and response and response ~= "" then
-        CachedScript = response
-        StatusLabel.Text = "สถานะ: เชื่อมต่อ GitHub สำเร็จ (พร้อมใช้งาน)"
-        StatusLabel.TextColor3 = Color3.fromRGB(80, 230, 130)
-    else
-        StatusLabel.Text = "สถานะ: เชื่อมต่อ GitHub ล้มเหลว (ไม่พบไฟล์)"
-        StatusLabel.TextColor3 = Color3.fromRGB(240, 85, 85)
-    end
-end)
-
--- การทำงานเมื่อกดปุ่มรันสคริปต์
-RunBtn.MouseButton1Click:Connect(function()
-    if CachedScript then
-        StatusLabel.Text = "สถานะ: กำลังเปิดใช้งานสคริปต์..."
-        StatusLabel.TextColor3 = Color3.fromRGB(100, 190, 255)
-        
-        local runSuccess, err = pcall(function()
-            loadstring(CachedScript)()
+    task.spawn(function()
+        -- เติม ?t=เวลาปัจจุบัน เพื่อบังคับให้ดึงไฟล์ล่าสุดจาก GitHub เสมอ
+        local noCacheURL = ScriptURL .. "?t=" .. tostring(os.time())
+        local success, response = pcall(function()
+            return game:HttpGet(noCacheURL)
         end)
 
+        if success and type(response) == "string" and #response > 0 then
+            -- ตรวจสอบว่า GitHub ส่งหน้า 404 Not Found กลับมาหรือไม่
+            if response:sub(1, 14) == "404: Not Found" then
+                StatusLabel.Text = "Error: ไม่พบไฟล์บน GitHub (404)"
+                StatusLabel.TextColor3 = Color3.fromRGB(240, 85, 85)
+            else
+                CachedScript = response
+                StatusLabel.Text = "สถานะ: โหลดโค้ดสำเร็จ (พร้อมรัน)"
+                StatusLabel.TextColor3 = Color3.fromRGB(80, 230, 130)
+            end
+        else
+            StatusLabel.Text = "Error: เชื่อมต่อล้มเหลว (" .. tostring(response):sub(1, 30) .. ")"
+            StatusLabel.TextColor3 = Color3.fromRGB(240, 85, 85)
+        end
+        isFetching = false
+    end)
+end
+
+-- เรียกใช้งานการโหลดครั้งแรกทันทีที่เปิด UI
+FetchScript()
+
+-- การทำงานเมื่อกดปุ่ม Refresh
+RefreshBtn.MouseButton1Click:Connect(function()
+    FetchScript()
+end)
+
+-- 3. การทำงานเมื่อกดปุ่มรันสคริปต์ พร้อมระบบตรวจสอบ Error อย่างละเอียด
+RunBtn.MouseButton1Click:Connect(function()
+    if isFetching then
+        StatusLabel.Text = "สถานะ: กรุณารอสักครู่ กำลังโหลดไฟล์..."
+        StatusLabel.TextColor3 = Color3.fromRGB(240, 160, 60)
+        return
+    end
+
+    if not CachedScript then
+        StatusLabel.Text = "สถานะ: ไม่มีโค้ดให้รัน กด Refresh เพื่อลองใหม่"
+        StatusLabel.TextColor3 = Color3.fromRGB(240, 85, 85)
+        return
+    end
+
+    StatusLabel.Text = "สถานะ: กำลังตรวจสอบและรันสคริปต์..."
+    StatusLabel.TextColor3 = Color3.fromRGB(100, 190, 255)
+
+    -- ขั้นตอนที่ 1: แปลงโค้ดเป็นฟังก์ชัน (เช็ก Syntax Error ก่อนรัน)
+    local compiledFunc, compileErr = loadstring(CachedScript)
+    if not compiledFunc then
+        StatusLabel.Text = "Syntax Error: โค้ดปลายทางเขียนผิดไวยากรณ์"
+        StatusLabel.TextColor3 = Color3.fromRGB(240, 85, 85)
+        warn("[Nyeon Launcher - Compile Error]:", compileErr)
+        return
+    end
+
+    -- ขั้นตอนที่ 2: สั่งรันจริงด้วย task.spawn และ pcall (เช็ก Runtime Error)
+    task.spawn(function()
+        local runSuccess, runtimeErr = pcall(compiledFunc)
         if runSuccess then
             StatusLabel.Text = "สถานะ: รันสคริปต์สำเร็จ!"
             StatusLabel.TextColor3 = Color3.fromRGB(80, 230, 130)
         else
-            StatusLabel.Text = "สถานะ: โค้ดสคริปต์มีข้อผิดพลาด"
+            StatusLabel.Text = "Runtime Error: " .. tostring(runtimeErr):sub(1, 45)
             StatusLabel.TextColor3 = Color3.fromRGB(240, 85, 85)
-            warn("Nyeon Launcher Error:", err)
+            warn("[Nyeon Launcher - Runtime Error]:", runtimeErr)
         end
-    else
-        StatusLabel.Text = "สถานะ: กรุณารอการเชื่อมต่อหรือเช็กไฟล์"
-        StatusLabel.TextColor3 = Color3.fromRGB(240, 160, 60)
-    end
+    end)
 end)
